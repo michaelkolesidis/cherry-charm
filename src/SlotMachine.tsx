@@ -69,7 +69,26 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
   const reel2Ref = useRef<ReelGroup>(null);
   const reelRefs = useMemo(() => [reel0Ref, reel1Ref, reel2Ref], []);
 
-  const [, setStoppedReels] = useState(0);
+  const [stoppedReels, setStoppedReels] = useState(0);
+  const endTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * Complete round after all 3 reels have fully snapped into place.
+   * Auto-cleans up on unmount or when a new spin begins to prevent stale timers.
+   */
+  useEffect(() => {
+    if (stoppedReels === 3) {
+      endTimeoutRef.current = setTimeout(() => {
+        end();
+      }, 1000);
+    }
+    return () => {
+      if (endTimeoutRef.current) {
+        clearTimeout(endTimeoutRef.current);
+        endTimeoutRef.current = null;
+      }
+    };
+  }, [stoppedReels, end]);
 
   /**
    * Finalize round: calculate winnings, add to coins,
@@ -101,6 +120,11 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
       currentState.coins < currentState.bet
     ) {
       return;
+    }
+
+    if (endTimeoutRef.current) {
+      clearTimeout(endTimeoutRef.current);
+      endTimeoutRef.current = null;
     }
 
     const currentBetAmount = currentState.bet;
@@ -165,7 +189,11 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleSpinAction]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
+    const safeDelta = Math.min(delta, 0.1);
+    const rotationSpeed = 6.0 * safeDelta;
+    const snapFactor = 1 - Math.exp(-14 * safeDelta);
+
     for (let i = 0; i < reelRefs.length; i++) {
       const reel = reelRefs[i].current;
       if (
@@ -174,8 +202,6 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
         reel.targetRotationX === undefined
       )
         continue;
-
-      const rotationSpeed = 0.1;
 
       if (!reel.isSnapping) {
         if (reel.rotation.x < reel.targetRotationX - rotationSpeed) {
@@ -190,7 +216,7 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
         reel.rotation.x = THREE.MathUtils.lerp(
           reel.rotation.x,
           reel.targetRotationX,
-          0.2,
+          snapFactor,
         );
         if (Math.abs(reel.rotation.x - reel.targetRotationX) < 0.01) {
           reel.rotation.x = reel.targetRotationX;
@@ -209,13 +235,7 @@ const SlotMachine = forwardRef(({ value }: SlotMachineProps, ref) => {
           }
           reel.reelSpinUntil = undefined;
           reel.isSnapping = false;
-          setStoppedReels((prev) => {
-            const newStopped = prev + 1;
-            if (newStopped === 3) {
-              setTimeout(() => end(), 1000);
-            }
-            return newStopped;
-          });
+          setStoppedReels((prev) => prev + 1);
         }
       }
     }

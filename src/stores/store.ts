@@ -21,9 +21,26 @@ import { Fruit } from '../utils/enums';
 const BET_TIERS = [1, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 500];
 const SOUND_STORAGE_KEY = 'cherryCharmSoundOn';
 
-const readStoredSoundPreference = () => {
-  const storedValue = window.localStorage.getItem(SOUND_STORAGE_KEY);
-  return storedValue === null ? true : storedValue === 'true';
+const readStoredSoundPreference = (): boolean => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const storedValue = window.localStorage.getItem(SOUND_STORAGE_KEY);
+      return storedValue === null ? true : storedValue === 'true';
+    }
+  } catch {
+    // Fallback when localStorage is restricted (e.g. private mode or sandboxed iframe)
+  }
+  return true;
+};
+
+const writeStoredSoundPreference = (value: boolean): void => {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(SOUND_STORAGE_KEY, String(value));
+    }
+  } catch {
+    // Gracefully handle storage quota or security errors
+  }
 };
 
 type State = {
@@ -71,13 +88,13 @@ const useGame = create<State>()(
     setModal: (isOpen: boolean) => set({ modal: isOpen }),
     soundOn: readStoredSoundPreference(),
     setSoundOn: (isSoundOn: boolean) => {
-      window.localStorage.setItem(SOUND_STORAGE_KEY, String(isSoundOn));
+      writeStoredSoundPreference(isSoundOn);
       set({ soundOn: isSoundOn });
     },
     toggleSound: () => {
       set((state) => {
         const nextSoundOn = !state.soundOn;
-        window.localStorage.setItem(SOUND_STORAGE_KEY, String(nextSoundOn));
+        writeStoredSoundPreference(nextSoundOn);
         return { soundOn: nextSoundOn };
       });
     },

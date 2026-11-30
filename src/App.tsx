@@ -19,6 +19,7 @@ const App = () => {
       <Interface />
       <div id="overlay"></div>
       <Canvas
+        dpr={[1, 2]}
         camera={{ fov: 75, position: [0, 0, isMobile ? 40 : 30] }}
         gl={{ alpha: true }}
         style={{ background: 'transparent' }}
